@@ -27,28 +27,31 @@ fn main() {
     
     let n = (2_u64.pow(parse.try_into().unwrap()) - 1) as usize;
     let limite = (n as f64).sqrt() as usize;
-    let mut crivo = bitvec![u8, Msb0; 1; n + 1];
+    let mut crivo = bitvec![u8, Msb0; 1; n/2 + 1];
     crivo.push(false); // 0
-    crivo.push(false); // 1
+    // crivo.push(false); // 1
     
-    for i in (4..=n).step_by(2) {
-        crivo.set(i, false);
-    }
+    // for i in (4..=n).step_by(2) {
+    //     crivo.set(i, false);
+    // }
 
-    for i in 3..=limite {
+    for i in 1..=limite/2 {
         if crivo[i] {
-            for j in (i*i..=n).step_by(2*i) {
-                crivo.set(j, false);
+            let p = 2*i+1;
+            for j in (p*p..=n).step_by(2*p) {
+                let idx = (j - 1)/2;
+                crivo.set(idx, false);
             }     
         }
     }
 
     // for (i, bit) in crivo.iter().enumerate() {
-    //     println!("Índice {}: {}", i, *bit);
+    //     println!("Índice {}: {}", 2*i+1, *bit);
     // }
     for(i, bit) in crivo.iter().enumerate() {
         if *bit {
-            print!("{i} ");
+            let a = 2*i+1;
+            print!("{a} ");
         }
     }
 }
