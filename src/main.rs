@@ -43,9 +43,9 @@ fn main() {
         }
     }
 
-    for (i, bit) in crivo.iter().enumerate() {
-        println!("Índice {}: {}", i, *bit);
-    }
+    // for (i, bit) in crivo.iter().enumerate() {
+    //     println!("Índice {}: {}", i, *bit);
+    // }
     for(i, bit) in crivo.iter().enumerate() {
         if *bit {
             print!("{i} ");
