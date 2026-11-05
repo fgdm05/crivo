@@ -17,8 +17,7 @@ fn main() {
         println!("{count} threads disponíveis");
         println!("{arg_thrds} selecionadas");
     }
-    // let n: u64 = 2_u64.pow(32) - 1;
-    
+
     let parse : u64 = args[1].parse().unwrap();
     if parse > 32 || parse < 1 {
         eprintln!("Valor de cálculo limitado, use um valor entre 1 até 32");
@@ -28,13 +27,12 @@ fn main() {
     let n = (2_u64.pow(parse.try_into().unwrap()) - 1) as usize;
     let limite = (n as f64).sqrt() as usize;
     let mut crivo = bitvec![u8, Msb0; 1; n/2 + 1];
-    crivo.push(false); // 0
-    // crivo.push(false); // 1
+    //    [2=true, numeros impares] => estrutura do bitvec!
+    // p:  2  3  5  7  9  11 13
+    // i: [0][1][2][3][4][5][6]
+    // p = 2 * i + 1
+    // p = 2 <=> i = 0
     
-    // for i in (4..=n).step_by(2) {
-    //     crivo.set(i, false);
-    // }
-
     for i in 1..=limite/2 {
         if crivo[i] {
             let p = 2*i+1;
@@ -45,12 +43,9 @@ fn main() {
         }
     }
 
-    // for (i, bit) in crivo.iter().enumerate() {
-    //     println!("Índice {}: {}", 2*i+1, *bit);
-    // }
     for(i, bit) in crivo.iter().enumerate() {
         if *bit {
-            let a = 2*i+1;
+            let a = if i == 0 { 2 } else {2*i+1};
             print!("{a} ");
         }
     }
