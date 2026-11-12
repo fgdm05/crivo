@@ -26,7 +26,7 @@ fn main() {
     
     let n = (2_u64.pow(parse.try_into().unwrap()) - 1) as usize;
     let limite = (n as f64).sqrt() as usize;
-    let mut crivo = bitvec![u8, Msb0; 1; n/2 + 1];
+    let mut crivo = bitvec![usize, Lsb0; 1; n/2 + 1];
     //    [2=true, numeros impares] => estrutura do bitvec!
     // p:  2  3  5  7  9  11 13
     // i: [0][1][2][3][4][5][6]
@@ -42,11 +42,12 @@ fn main() {
             }     
         }
     }
-
+/*
     for(i, bit) in crivo.iter().enumerate() {
         if *bit {
             let a = if i == 0 { 2 } else {2*i+1};
             print!("{a} ");
         }
     }
+*/
 }
