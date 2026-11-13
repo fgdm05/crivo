@@ -102,13 +102,16 @@ fn primos_nt(crivo: &mut BitVec<usize, Lsb0>, n: usize, n_threads: usize) -> Res
                                     .map(|i| 2*i+1).collect();
 
     let idx_max = (n - 1) / 2;
-    let byte_ini = (limite / 2 + 1) / 8;
-    let restantes = &mut crivo.as_raw_mut_slice()[byte_ini..];
+
+    const BITS: usize = usize::BITS as usize;
+    let palavra_ini = (limite / 2 + 1) / BITS;
+
+    let restantes = &mut crivo.as_raw_mut_slice()[palavra_ini..];
     let bytes_por_bloco = restantes.len().div_ceil(n_threads).max(1);
 
     thread::scope(|s| {
         for (k, chunk) in restantes.chunks_mut(bytes_por_bloco).enumerate() {
-            let idx_inicio = (byte_ini + k * bytes_por_bloco) * 8;
+            let idx_inicio = (palavra_ini + k * bytes_por_bloco) * 8;
             let base = &primos_base;
             s.spawn(move || {
                 let bloco = BitSlice::<usize, Lsb0>::from_slice_mut(chunk);
