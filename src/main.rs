@@ -1,6 +1,11 @@
-use std::{thread};
+use std::{thread, sync::Mutex};
 use bitvec::prelude::*;
 use std::env;
+
+const BITS: usize = usize::BITS as usize;
+
+const BLOCO_BYTES: usize = 780 * 1024;
+const BLOCO_PALAVRAS: usize = BLOCO_BYTES / std::mem::size_of::<usize>();
 
 fn validar_entrada(args: &Vec<String>) -> Result<(u64, usize), String> {
 
@@ -102,18 +107,20 @@ fn primos_nt(crivo: &mut BitVec<usize, Lsb0>, n: usize, n_threads: usize) -> Res
                                     .map(|i| 2*i+1).collect();
 
     let idx_max = (n - 1) / 2;
-
-    const BITS: usize = usize::BITS as usize;
     let palavra_ini = (limite / 2 + 1) / BITS;
-
     let restantes = &mut crivo.as_raw_mut_slice()[palavra_ini..];
-    let bytes_por_bloco = restantes.len().div_ceil(n_threads).max(1);
 
+    let fila = Mutex::new(restantes.chunks_mut(BLOCO_PALAVRAS).enumerate());
+    let fila = &fila;
+    let base = &primos_base;
+ 
     thread::scope(|s| {
-        for (k, chunk) in restantes.chunks_mut(bytes_por_bloco).enumerate() {
-            let idx_inicio = (palavra_ini + k * bytes_por_bloco) * 8;
-            let base = &primos_base;
-            s.spawn(move || {
+        for _ in 0..n_threads {
+            s.spawn(move || loop {
+                let proximo = fila.lock().unwrap().next();
+                let Some((k, chunk)) = proximo else { break };
+ 
+                let idx_inicio = (palavra_ini + k * BLOCO_PALAVRAS) * BITS;
                 let bloco = BitSlice::<usize, Lsb0>::from_slice_mut(chunk);
                 calcular_crivo(bloco, idx_inicio, base, idx_max);
             });
