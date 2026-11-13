@@ -31,7 +31,7 @@ fn validar_entrada(args: &Vec<String>) -> Result<(u64, usize), String> {
     Ok((parse, arg_thrds))
 }
 
-fn imprimir(crivo: &BitVec<u8, Msb0>) {
+fn imprimir(crivo: &BitVec<u8, Lsb0>) {
     println!();
     for(i, bit) in crivo.iter().enumerate() {
         if *bit {
@@ -42,7 +42,7 @@ fn imprimir(crivo: &BitVec<u8, Msb0>) {
     println!();
 }
 
-fn primos_1t(crivo: &mut BitVec<u8, Msb0>, n: usize) -> Result<(), String> {
+fn primos_1t(crivo: &mut BitVec<u8, Lsb0>, n: usize) -> Result<(), String> {
 
     let limite = (n as f64).sqrt() as usize;
 
@@ -68,7 +68,7 @@ fn primeiro_idx(idx: usize, p: usize) -> usize {
 }
 
 fn calcular_crivo(
-    bloco: &mut BitSlice<u8, Msb0>,
+    bloco: &mut BitSlice<u8, Lsb0>,
     idx_inicio: usize,
     primos_base: &[usize],
     idx_max: usize,
@@ -83,7 +83,7 @@ fn calcular_crivo(
     }
 }
 
-fn primos_nt(crivo: &mut BitVec<u8, Msb0>, n: usize, n_threads: usize) -> Result<(), String> {
+fn primos_nt(crivo: &mut BitVec<u8, Lsb0>, n: usize, n_threads: usize) -> Result<(), String> {
 
     if n_threads <= 0 {
         return Err(String::from("Quantidade de threads inválida!"));
@@ -111,7 +111,7 @@ fn primos_nt(crivo: &mut BitVec<u8, Msb0>, n: usize, n_threads: usize) -> Result
             let idx_inicio = (byte_ini + k * bytes_por_bloco) * 8;
             let base = &primos_base;
             s.spawn(move || {
-                let bloco = BitSlice::<u8, Msb0>::from_slice_mut(chunk);
+                let bloco = BitSlice::<u8, Lsb0>::from_slice_mut(chunk);
                 calcular_crivo(bloco, idx_inicio, base, idx_max);
             });
         }
@@ -133,7 +133,7 @@ fn main() {
     };
     
     let n = (2_u64.pow(parse.try_into().unwrap()) - 1) as usize;
-    let mut crivo = bitvec![u8, Msb0; 1; n/2 + 1];
+    let mut crivo = bitvec![u8, Lsb0; 1; n/2 + 1];
     //    [2=true, numeros impares] => estrutura do bitvec!
     // p:  2  3  5  7  9  11 13
     // i: [0][1][2][3][4][5][6]
@@ -161,14 +161,14 @@ fn main() {
 mod tests {
     use super::*;
 
-    fn crivo_1t(n: usize) -> BitVec<u8, Msb0> {
-        let mut c = bitvec![u8, Msb0; 1; n / 2 + 1];
+    fn crivo_1t(n: usize) -> BitVec<u8, Lsb0> {
+        let mut c = bitvec![u8, Lsb0; 1; n / 2 + 1];
         primos_1t(&mut c, n);
         c
     }
 
-    fn crivo_nt(n: usize, threads: usize) -> BitVec<u8, Msb0> {
-        let mut c = bitvec![u8, Msb0; 1; n / 2 + 1];
+    fn crivo_nt(n: usize, threads: usize) -> BitVec<u8, Lsb0> {
+        let mut c = bitvec![u8, Lsb0; 1; n / 2 + 1];
         primos_nt(&mut c, n, threads);
         c
     }
