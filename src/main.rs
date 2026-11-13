@@ -1,16 +1,19 @@
-use std::thread;
+use std::{thread};
 use bitvec::prelude::*;
 use std::env;
 
-fn main() {    
-    let args: Vec<String> = env::args().collect();
+fn validar_entrada(args: &Vec<String>) -> Result<(u64, usize), String> {
 
     if args.len() < 3 {
-        eprintln!("prog <expoente> <threads>");
-        return;
+        return Err(String::from("prog <expoente> <threads>"));
     }
 
-    let arg_thrds: usize = args[2].parse().unwrap();
+    let arg_thrds: usize = match args[2].parse() {
+        Ok(t) if t >= 1 => t,
+        _ => {
+            return Err(String::from("threads deve ser um inteiro >= 1"));
+        }
+    };
 
     if let Ok(count) = thread::available_parallelism() {
         assert!(count.get() >= 1_usize);
@@ -18,21 +21,31 @@ fn main() {
         println!("{arg_thrds} selecionadas");
     }
 
-    let parse : u64 = args[1].parse().unwrap();
-    if parse > 32 || parse < 1 {
-        eprintln!("Valor de cálculo limitado, use um valor entre 1 até 32");
-        return;
+    let parse : u64 = match args[1].parse() {
+        Ok(t) if 1 <= t && t <= 32 => t,
+        _ => {
+            return Err(String::from("Valor de cálculo limitado, use um valor entre 1 até 32"));
+        }
+    };
+
+    Ok((parse, arg_thrds))
+}
+
+fn imprimir(crivo: &BitVec<u8, Msb0>) {
+    println!();
+    for(i, bit) in crivo.iter().enumerate() {
+        if *bit {
+            let a = if i == 0 { 2 } else {2*i+1};
+            println!("{a}");
+        }
     }
-    
-    let n = (2_u64.pow(parse.try_into().unwrap()) - 1) as usize;
+    println!();
+}
+
+fn primos_1t(crivo: &mut BitVec<u8, Msb0>, n: usize) -> Result<(), String> {
+
     let limite = (n as f64).sqrt() as usize;
-    let mut crivo = bitvec![u8, Msb0; 1; n/2 + 1];
-    //    [2=true, numeros impares] => estrutura do bitvec!
-    // p:  2  3  5  7  9  11 13
-    // i: [0][1][2][3][4][5][6]
-    // p = 2 * i + 1
-    // p = 2 <=> i = 0
-    
+
     for i in 1..=limite/2 {
         if crivo[i] {
             let p = 2*i+1;
@@ -43,10 +56,134 @@ fn main() {
         }
     }
 
-    for(i, bit) in crivo.iter().enumerate() {
-        if *bit {
-            let a = if i == 0 { 2 } else {2*i+1};
-            print!("{a} ");
+    Ok(())
+}
+
+fn primeiro_idx(idx: usize, p: usize) -> usize {
+    let valor = 2 * idx + 1;
+    let mut m = ((valor + p - 1) / p) * p;
+    m = m.max(p * p);
+    if m % 2 == 0 { m += p; }
+    (m - 1) / 2
+}
+
+fn calcular_crivo(
+    bloco: &mut BitSlice<u8, Msb0>,
+    idx_inicio: usize,
+    primos_base: &[usize],
+    idx_max: usize,
+) {
+    let idx_fim = (idx_inicio + bloco.len() - 1).min(idx_max);
+
+    for &primo in primos_base {
+        let k = primeiro_idx(idx_inicio, primo);
+        for j in (k..=idx_fim).step_by(primo) {
+            bloco.set(j - idx_inicio, false);
+        }
+    }
+}
+
+fn primos_nt(crivo: &mut BitVec<u8, Msb0>, n: usize, n_threads: usize) -> Result<(), String> {
+
+    if n_threads <= 0 {
+        return Err(String::from("Quantidade de threads inválida!"));
+    }
+
+    if n_threads == 1 {
+        return primos_1t(crivo, n);
+    }
+
+    let limite = (n as f64).sqrt() as usize;
+
+    primos_1t(crivo, limite)?;
+
+    let primos_base: Vec<usize> = (1..=limite/2)
+                                    .filter(|&i| crivo[i] && 2*i + 1 <= limite)
+                                    .map(|i| 2*i+1).collect();
+
+    let idx_max = (n - 1) / 2;
+    let byte_ini = (limite / 2 + 1) / 8;
+    let restantes = &mut crivo.as_raw_mut_slice()[byte_ini..];
+    let bytes_por_bloco = restantes.len().div_ceil(n_threads).max(1);
+
+    thread::scope(|s| {
+        for (k, chunk) in restantes.chunks_mut(bytes_por_bloco).enumerate() {
+            let idx_inicio = (byte_ini + k * bytes_por_bloco) * 8;
+            let base = &primos_base;
+            s.spawn(move || {
+                let bloco = BitSlice::<u8, Msb0>::from_slice_mut(chunk);
+                calcular_crivo(bloco, idx_inicio, base, idx_max);
+            });
+        }
+    });
+
+    Ok(())
+}
+
+fn main() {
+
+    let args: Vec<String> = env::args().collect();
+
+    let (parse, arg_threads) = match validar_entrada(&args) {
+        Ok(x) => x,
+        Err(s) => {
+            eprintln!("{s}");
+            return;
+        }
+    };
+    
+    let n = (2_u64.pow(parse.try_into().unwrap()) - 1) as usize;
+    let mut crivo = bitvec![u8, Msb0; 1; n/2 + 1];
+    //    [2=true, numeros impares] => estrutura do bitvec!
+    // p:  2  3  5  7  9  11 13
+    // i: [0][1][2][3][4][5][6]
+    // p = 2 * i + 1
+    // p = 2 <=> i = 0
+
+    if arg_threads == 1 {
+        primos_1t(&mut crivo, n);
+
+    } else {
+        match primos_nt(&mut crivo, n, arg_threads) {
+            Err(s) => {
+                eprintln!("{s}");
+                return;
+            }
+            _ => {}
+        }
+    }
+
+    // imprimir(&crivo);
+
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn crivo_1t(n: usize) -> BitVec<u8, Msb0> {
+        let mut c = bitvec![u8, Msb0; 1; n / 2 + 1];
+        primos_1t(&mut c, n);
+        c
+    }
+
+    fn crivo_nt(n: usize, threads: usize) -> BitVec<u8, Msb0> {
+        let mut c = bitvec![u8, Msb0; 1; n / 2 + 1];
+        primos_nt(&mut c, n, threads);
+        c
+    }
+
+    #[test]
+    fn nt_igual_a_1t() {
+        for n in [15, 63, 100 - 1, 1023, 4095, 65_535, 1_048_575] {
+            let referencia = crivo_1t(n);
+            for threads in [1, 2, 3, 4, 7, 8, 16] {
+                assert_eq!(
+                    crivo_nt(n, threads),
+                    referencia,
+                    "divergiu com n={n}, threads={threads}"
+                );
+            }
         }
     }
 }
